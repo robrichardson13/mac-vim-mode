@@ -110,3 +110,34 @@ import Testing
   #expect(map.text == "a\nb")
   #expect(!map.sharesCaretWithNextLine(1))
 }
+
+@Test func aListItemStartsAfterItsMarker() {
+  let map = FieldTextMap(lines: ["test:", FieldLine(marker: "•", text: "one"), FieldLine(marker: "•", text: "two")], caretText: "test:•one•two")
+  #expect(map?.text == "test:\none\ntwo")
+  #expect(map?.caret(forOffset: 6) == 6)
+  #expect(map?.offset(forCaret: 6) == 6)
+  #expect(map?.caret(forOffset: 9) == 9)
+  #expect(map?.offset(forCaret: 9) == 9)
+  #expect(map?.offset(forCaret: 10) == 10)
+  #expect(map?.lineEnd(sharingCaretWith: 10) == nil)
+}
+
+@Test func settingALineEndBeforeAMarkerLandsOnTheNextLine() {
+  let map = FieldTextMap(lines: ["test:", FieldLine(marker: "•", text: "one"), FieldLine(marker: "•", text: "two")], caretText: "test:•one•two")
+  #expect(map?.caretLandsOnNextLine(5) == true)
+  #expect(map?.caretLandsOnNextLine(9) == true)
+  #expect(map?.caretLandsOnNextLine(8) == false)
+}
+
+@Test func aLineBreakWithItsOwnCaretStaysOnItsLine() {
+  #expect(!FieldTextMap(axValue: "one\ntwo", caretText: "one\ntwo").caretLandsOnNextLine(3))
+}
+
+@Test func anEmptyListItemSharesItsCaretWithTheLineEndAbove() {
+  let map = FieldTextMap(lines: ["t:", FieldLine(marker: "•", text: "")], caretText: "t:•\n")
+  #expect(map?.text == "t:\n")
+  #expect(map?.offset(forCaret: 2) == 3)
+  #expect(map?.caret(forOffset: 3) == 2)
+  #expect(map?.lineEnd(sharingCaretWith: 3) == 2)
+  #expect(map?.caretLandsOnNextLine(2) == true)
+}

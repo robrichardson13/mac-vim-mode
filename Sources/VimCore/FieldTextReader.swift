@@ -14,7 +14,7 @@ public func readFieldTextMap(of element: AXUIElement) -> FieldTextMap? {
     return map
   }
   // Slack means "emptied" by a lone newline, and has a tree. A field without one means a real newline.
-  if axValue == "\n", tree?.children.isEmpty == true, let map = FieldTextMap(lines: ["", ""], caretText: caretText) {
+  if axValue == "\n", tree?.children.isEmpty == true, let map = FieldTextMap(lines: [FieldLine(text: ""), FieldLine(text: "")], caretText: caretText) {
     return map
   }
   return FieldTextMap(axValue: axValue, caretText: caretText)

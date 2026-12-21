@@ -37,7 +37,7 @@ struct EffectPerformer {
     case .setSelection(let range):
       return select(range)
     case .replace(let range, let replacement):
-      if range.length > 0, field.textMap?.sharesCaretWithNextLine(range.location) == true {
+      if range.length > 0, field.textMap?.caretLandsOnNextLine(range.location) == true {
         return replaceFromLineEnd(range, with: replacement, expectedText: &expectedText)
       }
       return replaceSelection(range, with: replacement, expectedText: &expectedText)
@@ -80,13 +80,20 @@ struct EffectPerformer {
   private func replaceFromLineEnd(_ range: NSRange, with replacement: String, expectedText: inout String) -> Bool {
     let afterBreak = NSRange(location: range.location + 1, length: range.length - 1)
     if afterBreak.length > 0, !replaceSelection(afterBreak, with: "", expectedText: &expectedText) { return false }
-    guard select(NSRange(location: afterBreak.location, length: 0)) else { return false }
+    guard select(NSRange(location: afterBreak.location, length: 0)), removeListMarker(at: afterBreak.location) else { return false }
     let caretLengthBefore = field.textMap?.caretLength ?? 0
     Keystrokes.post(.delete)
     let lineBreak = NSRange(location: range.location, length: 1)
     guard editApplied(replacing: lineBreak, with: "", expectedText: &expectedText, caretLengthBefore: caretLengthBefore) else { return false }
     if replacement.isEmpty { return true }
     return replaceSelection(NSRange(location: range.location, length: 0), with: replacement, expectedText: &expectedText)
+  }
+
+  /// Delete at a list item's start only turns it into a plain line; joining takes another one.
+  private func removeListMarker(at lineStart: Int) -> Bool {
+    guard field.textMap?.isListItemStart(lineStart) == true else { return true }
+    Keystrokes.post(.delete)
+    return waitUntil(timeout: Self.editTimeout) { field.textMap?.isListItemStart(lineStart) == false }
   }
 
   private func editApplied(replacing range: NSRange, with replacement: String, expectedText: inout String, caretLengthBefore: Int) -> Bool {
@@ -105,7 +112,7 @@ struct EffectPerformer {
   private func select(_ range: NSRange) -> Bool {
     guard let textMap = field.textMap else { return false }
     let caretRange = textMap.caretRange(forRange: range)
-    if textMap.sharesCaretWithNextLine(NSMaxRange(range)), let shortRange = oneShort(of: caretRange, requestedLength: range.length) {
+    if textMap.caretLandsOnNextLine(NSMaxRange(range)), let shortRange = oneShort(of: caretRange, requestedLength: range.length) {
       // Setting a shared caret lands on the next line. A real key from one short stays on this one.
       // A caret takes ⌘→ to pass a trailing emoji; a selection takes ⇧→ to leave that emoji alone.
       field.setCaretSelection(shortRange)

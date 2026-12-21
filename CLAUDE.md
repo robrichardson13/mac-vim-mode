@@ -51,18 +51,21 @@ Other quirks:
 - Inline code is an `AXGroup` inside its line, with subrole `AXCodeStyleGroup`.
 - One blank line leaves `AXValue` unchanged and only adds a newline to `AXStringForRange`; each further one adds a newline to both, so `one\n\n\ntwo` reads `"one\n\ntwo"`. An emptied field reads `"\n"` from both.
 - The system-wide `AXFocusedApplication` returns -25204, and `NSWorkspace.frontmostApplication` goes stale with no run loop. `lsappinfo` reports the frontmost app correctly.
+- A bullet's marker is U+E506 in its own `AXGroup`, hanging left of its list item's frame. It takes a caret position in both text sources, and setting the caret before it lands after it.
+- An empty bullet holds only its marker. A caret there reads as the position before the marker, the same as the line end above; compare with the list item's left edge.
 - Caret bounds have zero width in text, about square on an emoji, and the full line width on an empty line.
 
 ## Known gaps
 
-`/verify` passes every scenario in Slack 4.52.155 and TextEdit. All of them use synthetic key events.
+`/verify` passes every scenario except the unrun `bullet-*` ones in Slack 4.52.155 and TextEdit. All of them use synthetic key events.
 
 Not covered by a scenario:
 
 - A line holding only an emoji: the one-short step lands on the line above.
 - `x` on the last letter before a trailing emoji leaves the emoji, and so does `D`: a selection stops before it on purpose.
 - Fields that fall back to reconciling text sources still collapse a blank line and can misread adjacent emoji as a line break.
-- Links, bold and real lists in Slack: the tree shape hasn't been measured, because typing `- ` from the driver doesn't start a list.
+- Links and bold in Slack: the tree shape hasn't been measured.
+- Lists: the `bullet-*` scenarios haven't been run yet, and numbered and nested lists haven't been measured. The driver starts a list with Slack's shortcut (`<ul>`, `<ol>`), because typing `- ` from it doesn't.
 - `--screenshots` has never captured an image: Screen Recording isn't granted.
 - The driver's abort has only seen a synthetic key, not a physical key press or mouse click.
 

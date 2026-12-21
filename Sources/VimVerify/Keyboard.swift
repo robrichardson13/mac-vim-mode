@@ -11,16 +11,21 @@ enum Key {
   case controlA
   case controlR
   case newDocument
+  case bulletedList
+  case numberedList
 
-  /// `<esc>` is Escape, `<c-a>` and `<c-r>` are Ctrl-A and Ctrl-R, and a newline is Shift-Return; everything else is typed as itself.
+  /// `<ul>` and `<ol>` are Slack's list shortcuts, `<esc>` is Escape, `<c-a>` and `<c-r>` are Ctrl-A and Ctrl-R, and a newline is Shift-Return; everything else is typed as itself.
   static func parse(_ text: String) -> [Key] {
     let tokens = text.replacingOccurrences(of: "<esc>", with: "\u{1B}").replacingOccurrences(of: "<c-a>", with: "\u{1}")
       .replacingOccurrences(of: "<c-r>", with: "\u{12}")
+      .replacingOccurrences(of: "<ul>", with: "\u{2}").replacingOccurrences(of: "<ol>", with: "\u{3}")
     return tokens.map { character in
       switch character {
       case "\u{1B}": .escape
       case "\u{1}": .controlA
       case "\u{12}": .controlR
+      case "\u{2}": .bulletedList
+      case "\u{3}": .numberedList
       case "\n": .softNewline
       default: .character(character)
       }
@@ -53,6 +58,8 @@ struct Keyboard {
     case .controlA: post(keyCode: 0, flags: .maskControl)
     case .controlR: post(keyCode: 15, flags: .maskControl)
     case .newDocument: post(keyCode: 45, flags: .maskCommand)
+    case .bulletedList: post(keyCode: 28, flags: [.maskCommand, .maskShift])
+    case .numberedList: post(keyCode: 26, flags: [.maskCommand, .maskShift])
     }
   }
 

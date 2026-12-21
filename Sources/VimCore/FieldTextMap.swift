@@ -6,6 +6,7 @@ import Foundation
 public struct FieldTextMap: Sendable {
   public let text: String
   private let caretForOffset: [Int]
+  private let listItemStarts: Set<Int>
 
   public init(axValue: String, caretText: String) {
     // A lone newline is how Slack reports a field that was emptied, from both sources.
@@ -48,27 +49,37 @@ public struct FieldTextMap: Sendable {
 
     text = String(utf16CodeUnits: units, count: units.count)
     caretForOffset = carets + [caretIndex]
+    listItemStarts = []
   }
 
   /// Nil unless the lines account for every caret position, so a tree that doesn't match falls back
   /// to the two-source reconcile.
-  public init?(lines: [String], caretText: String) {
+  public init?(lines: [FieldLine], caretText: String) {
     let caret = Array(caretText.utf16)
     let newline = UInt16(0x0A)
     // How Slack reports an emptied field, or one holding only an emoji.
-    if lines == [""] {
+    if lines == [FieldLine(text: "")] {
       guard caret.allSatisfy({ $0 == newline }), caret.count <= 1 else { return nil }
       text = ""
       caretForOffset = [0]
+      listItemStarts = []
       return
     }
     var units: [UInt16] = []
     var carets: [Int] = []
     var caretIndex = 0
     var endCaret: Int?
+    var itemStarts: Set<Int> = []
     for (lineIndex, line) in lines.enumerated() {
       let isLast = lineIndex == lines.count - 1
-      for unit in line.utf16 {
+      let isEmptyItem = line.text.isEmpty && !line.marker.isEmpty
+      let markerCaret = caretIndex
+      if !line.marker.isEmpty { itemStarts.insert(units.count) }
+      for unit in line.marker.utf16 {
+        guard caretIndex < caret.count, caret[caretIndex] == unit else { return nil }
+        caretIndex += 1
+      }
+      for unit in line.text.utf16 {
         guard caretIndex < caret.count, caret[caretIndex] == unit else { return nil }
         units.append(unit)
         carets.append(caretIndex)
@@ -76,18 +87,21 @@ public struct FieldTextMap: Sendable {
       }
       if !isLast {
         units.append(newline)
-        carets.append(caretIndex)
+        carets.append(isEmptyItem ? markerCaret : caretIndex)
       }
       // Only a blank line takes a caret position of its own. A last one reads as the position
       // before its newline, the same as the line end above it.
-      if line.isEmpty, caretIndex < caret.count, caret[caretIndex] == newline {
+      if line.text.isEmpty, caretIndex < caret.count, caret[caretIndex] == newline {
         caretIndex += 1
         if isLast { endCaret = caretIndex - 1 }
       }
+      // Slack reports the caret in an empty item as the position before its marker.
+      if isLast, isEmptyItem { endCaret = markerCaret }
     }
     guard caretIndex == caret.count else { return nil }
     text = String(utf16CodeUnits: units, count: units.count)
     caretForOffset = carets + [endCaret ?? caretIndex]
+    listItemStarts = itemStarts
   }
 
   public var caretLength: Int { caretForOffset.last ?? 0 }
@@ -105,6 +119,19 @@ public struct FieldTextMap: Sendable {
   public func sharesCaretWithNextLine(_ offset: Int) -> Bool {
     guard offset >= 0, offset + 1 < caretForOffset.count else { return false }
     return (text as NSString).character(at: offset) == 0x0A && caretForOffset[offset] == caretForOffset[offset + 1]
+  }
+
+  /// True at a line's end where setting its caret position lands on the next line instead: the two
+  /// share it, or the next line opens with a list marker, which Slack moves the caret past.
+  public func caretLandsOnNextLine(_ offset: Int) -> Bool {
+    if sharesCaretWithNextLine(offset) { return true }
+    guard isListItemStart(offset + 1) else { return false }
+    // A blank line has nothing to step from, so its caret is only ever set directly.
+    return offset > 0 && (text as NSString).character(at: offset - 1) != 0x0A
+  }
+
+  public func isListItemStart(_ offset: Int) -> Bool {
+    listItemStarts.contains(offset)
   }
 
   /// The end of the previous line, when `offset` is a line start that shares its caret with it.

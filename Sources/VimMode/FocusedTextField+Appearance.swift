@@ -20,18 +20,20 @@ extension FocusedTextField {
   }
 
   /// Tells a line's end from the next line's start, which report the same caret position but sit
-  /// on different rows. Measured from the row's first text, because a quote indents its lines.
+  /// on different rows. Measured from the row's first text, because a quote indents its lines, or
+  /// from a list item's own edge, because its marker hangs to the left of that.
   var isCaretPastLineStart: Bool {
     guard let caretBounds, let rowStart = firstLeafFrame(containingY: caretBounds.midY) else { return false }
     return caretBounds.minX > rowStart.minX + 2
   }
 
   private func firstLeafFrame(containingY y: CGFloat) -> CGRect? {
+    let isList = copy(kAXRoleAttribute) as? String == kAXListRole
     for child in copy(kAXChildrenAttribute) as? [AXUIElement] ?? [] {
       AXUIElementSetMessagingTimeout(child, 0.25)
       let node = FocusedTextField(element: child)
       guard let frame = node.frame, frame.minY <= y, y <= frame.maxY else { continue }
-      return node.firstLeafFrame(containingY: y) ?? frame
+      return isList ? frame : node.firstLeafFrame(containingY: y) ?? frame
     }
     return nil
   }

@@ -107,6 +107,11 @@ func runSafetyCheck(in target: TypingTarget) throws -> Int {
 
 func clear(_ field: AppField, with keyboard: Keyboard) throws {
   try keyboard.press([.escape, .character("i"), .selectAll, .delete])
+  // Slack can keep an empty list item after everything in it is deleted.
+  if !field.isEmpty {
+    waitUntilStable { field.axValue }
+    if !field.isEmpty { try keyboard.press([.delete]) }
+  }
   for _ in 0..<40 where !field.isEmpty {
     Thread.sleep(forTimeInterval: 0.05)
   }
