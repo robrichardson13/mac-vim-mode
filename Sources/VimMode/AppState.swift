@@ -9,6 +9,7 @@ final class AppState {
   private static let optInsKey = "optedInBundleIdentifiers"
 
   var isActive = false
+  var tapLoss: TapLoss?
   var onOptInsChange: (() -> Void)?
   private(set) var optIns = OptInList(stored: UserDefaults.standard.stringArray(forKey: optInsKey))
   private(set) var appsToAdd: [AppChoice] = []

@@ -29,6 +29,12 @@ final class VimSession {
     }
   }
 
+  func stop() {
+    overlayTimer?.invalidate()
+    overlayTimer = nil
+    resetEngine()
+  }
+
   var isOptedInAppFrontmost: Bool {
     state.optIns.contains(NSWorkspace.shared.frontmostApplication?.bundleIdentifier)
   }

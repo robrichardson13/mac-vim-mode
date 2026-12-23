@@ -20,6 +20,8 @@ Each of these caused a real bug or guards against a costly one.
 - **Confirm by re-reading the field.** Slack returns success for writes it ignores. Send each edit once: a retry that follows a wrong read deletes extra text.
 - **Reposted keys are new events.** A copy of a tapped event keeps its original user data at the tap even after re-tagging, so the tap captures it again in a loop.
 - **Newlines go out as Shift-Return.** Return sends the message in Slack, so typed text never carries a newline, and Return in normal mode is swallowed.
+- **Never leave a tap macOS doesn't trust in front of the keyboard.** When macOS refuses a key the tap returns, all input, mouse included, appears to wait behind the tap, and the app is never told (read from SkyLight's disassembly, not observed). So the tap is enabled only while an opted-in app is frontmost, and `TapHealth` decides whether a disabled tap comes back. Re-enabling it unconditionally froze the whole Mac on Dec 23, 2026.
+- **Never install the app inside a checkout.** The freeze followed nib deleting the running app's folder. Only `vim-verify` runs a copy from there, and it quits it when done. `rebuild.sh` installs to `~/Applications` and won't replace a copy that's still running.
 - **Insert mode makes no Accessibility calls**, except on Escape, so typing stays instant.
 - **The log holds lengths, ranges and command keys only**, never message text.
 
@@ -57,10 +59,11 @@ Other quirks:
 
 ## Known gaps
 
-`/verify` passes every scenario except the unrun `bullet-*` ones in Slack 4.52.155 and TextEdit. All of them use synthetic key events.
+Before the tap was gated on the frontmost app, `/verify` passed every scenario except the unrun `bullet-*` ones in Slack 4.52.155 and TextEdit. All of them use synthetic key events.
 
 Not covered by a scenario:
 
+- Dropping the tap on lost permission, a deleted app or repeated disabling: `TapHealth` has unit tests, but it hasn't been seen with a real tap.
 - A line holding only an emoji: the one-short step lands on the line above.
 - `x` on the last letter before a trailing emoji leaves the emoji, and so does `D`: a selection stops before it on purpose.
 - Fields that fall back to reconciling text sources still collapse a blank line and can misread adjacent emoji as a line break.

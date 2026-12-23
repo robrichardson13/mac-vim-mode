@@ -6,6 +6,7 @@ Known behavior and measurements are in `CLAUDE.md`. Test with `/verify`.
 
 - [x] Commit this work.
 - [ ] Rob: run `scripts/rebuild.sh`, grant Accessibility, and try it on a real keyboard. All testing so far used synthetic key events.
+- [ ] See the tap drop for real: delete a test copy's bundle and revoke its Accessibility while it runs. This can lock input, so get Rob's go-ahead and set a kill timer first.
 - [ ] Rob: say whether it still feels "not perfect", and what doesn't feel right.
 
 ## Failing in `/verify`
