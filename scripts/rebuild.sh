@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
-# Build vim-mode[-<feature>].app from this checkout and relaunch it in the background.
+# Build vim-mode[-<feature>].app from this checkout, install it in ~/Applications and relaunch it
+# in the background. Never run it from the checkout: deleting a running app's bundle can freeze input.
 # Usage: rebuild.sh [--no-launch]
 set -euo pipefail
 trap 'echo "rebuild.sh: line $LINENO failed: $BASH_COMMAND" >&2' ERR
@@ -26,7 +27,9 @@ fi
 
 APP="vim-mode${feature:+-$feature}"
 BUNDLE_ID="io.robrichardson.vim-mode${feature:+.$feature}"
-BUNDLE=".build/app/$APP.app"
+BUNDLE=".build/staging/$APP.app"
+INSTALLED="$HOME/Applications/$APP.app"
+RUNNING="/$APP\.app/Contents/MacOS/$APP( |\$)"
 LOG=".build/rebuild-$APP.log"
 mkdir -p .build
 
@@ -36,9 +39,6 @@ if ! swift build -c release --product vim-mode > "$LOG" 2>&1; then
   echo "build failed: full log $LOG"
   exit 1
 fi
-
-pkill -x "$APP" 2>/dev/null || true
-for _ in $(seq 50); do pgrep -x "$APP" >/dev/null || break; sleep 0.1; done
 
 rm -rf "$BUNDLE"
 mkdir -p "$BUNDLE/Contents/MacOS"
@@ -61,11 +61,22 @@ cat > "$BUNDLE/Contents/Info.plist" <<PLIST
 </plist>
 PLIST
 codesign --force --sign - --identifier "$BUNDLE_ID" "$BUNDLE" 2>> "$LOG"
-echo "built $PWD/$BUNDLE ($BUNDLE_ID)"
+
+pkill -f "$RUNNING" || true
+for _ in $(seq 50); do pgrep -f "$RUNNING" >/dev/null || break; sleep 0.1; done
+if pgrep -f "$RUNNING" >/dev/null; then
+  echo "$APP won't quit, so $INSTALLED was left alone: quit it and run this again" >&2
+  exit 1
+fi
+
+mkdir -p "$(dirname "$INSTALLED")"
+rm -rf "$INSTALLED"
+mv "$BUNDLE" "$INSTALLED"
+echo "installed $INSTALLED ($BUNDLE_ID)"
 
 [ "${1:-}" = "--no-launch" ] && exit 0
 # Background: agents rebuild to check their work, and a plain open takes Rob's focus.
 # Retried because open fails with -600 for a moment after the old process has gone.
-for _ in $(seq 10); do open -g "$BUNDLE" 2>/dev/null && break; sleep 0.3; done
-pgrep -x "$APP" >/dev/null || open -g "$BUNDLE"
+for _ in $(seq 10); do open -g "$INSTALLED" 2>/dev/null && break; sleep 0.3; done
+pgrep -f "$RUNNING" >/dev/null || open -g "$INSTALLED"
 echo "relaunched $APP"

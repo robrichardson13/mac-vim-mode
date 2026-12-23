@@ -1,5 +1,6 @@
 import AppKit
 import SwiftUI
+import VimCore
 
 @MainActor
 final class SettingsWindow {
@@ -28,7 +29,7 @@ private struct SettingsView: View {
   var body: some View {
     Form {
       Section("Accessibility") {
-        AccessibilityStatus(isActive: state.isActive)
+        AccessibilityStatus(isActive: state.isActive, tapLoss: state.tapLoss)
       }
       Section("Apps") {
         ForEach(state.optIns.bundleIdentifiers.map(AppChoice.init)) { app in
@@ -88,10 +89,13 @@ private struct AddAppControls: View {
 
 private struct AccessibilityStatus: View {
   let isActive: Bool
+  let tapLoss: TapLoss?
 
   var body: some View {
     if isActive {
       Label("Granted. Vim mode is active.", systemImage: "checkmark.circle.fill")
+    } else if let tapLoss, tapLoss != .permissionLost {
+      Label(tapLoss.explanation, systemImage: "exclamationmark.triangle.fill")
     } else {
       VStack(alignment: .leading, spacing: 8) {
         Label("Not granted. Vim mode starts as soon as it is.", systemImage: "exclamationmark.triangle.fill")
